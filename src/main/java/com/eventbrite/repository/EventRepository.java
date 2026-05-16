@@ -34,10 +34,10 @@ public interface EventRepository extends JpaRepository<Event, Long> {
                            OR LOWER(COALESCE(e.description, '')) LIKE LOWER(CONCAT('%', :keyword, '%')))
                       AND (:category IS NULL OR e.category = :category)
                       AND (:city IS NULL OR e.city = :city)
-                      AND (:startDateFrom IS NULL OR e.startDate >= :startDateFrom)
-                      AND (:startDateTo IS NULL OR e.startDate <= :startDateTo)
+                      AND (CAST(:startDateFrom AS java.time.LocalDateTime) IS NULL OR e.startDate >= :startDateFrom)
+                      AND (CAST(:startDateTo AS java.time.LocalDateTime) IS NULL OR e.startDate <= :startDateTo)
                       AND (:status IS NULL OR e.status = :status)
-                      AND (:isPublic IS NULL OR e.isPublic = :isPublic)
+                      AND (CAST(:isPublic AS java.lang.Boolean) IS NULL OR e.isPublic = :isPublic)
                       AND e.status <> 'CANCELLED'
                     """,
             countQuery = """
@@ -47,10 +47,10 @@ public interface EventRepository extends JpaRepository<Event, Long> {
                            OR LOWER(COALESCE(e.description, '')) LIKE LOWER(CONCAT('%', :keyword, '%')))
                       AND (:category IS NULL OR e.category = :category)
                       AND (:city IS NULL OR e.city = :city)
-                      AND (:startDateFrom IS NULL OR e.startDate >= :startDateFrom)
-                      AND (:startDateTo IS NULL OR e.startDate <= :startDateTo)
+                      AND (CAST(:startDateFrom AS java.time.LocalDateTime) IS NULL OR e.startDate >= :startDateFrom)
+                      AND (CAST(:startDateTo AS java.time.LocalDateTime) IS NULL OR e.startDate <= :startDateTo)
                       AND (:status IS NULL OR e.status = :status)
-                      AND (:isPublic IS NULL OR e.isPublic = :isPublic)
+                      AND (CAST(:isPublic AS java.lang.Boolean) IS NULL OR e.isPublic = :isPublic)
                       AND e.status <> 'CANCELLED'
                     """
     )

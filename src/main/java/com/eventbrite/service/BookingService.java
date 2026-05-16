@@ -65,7 +65,6 @@ public class BookingService {
         Booking booking = bookingRepository.findWithDetailsById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found with id: " + id));
         ensureAdminOrOwnerOrOrganizer(booking);
-        String previousStatus = booking.getStatus();
         return convertToDTO(booking);
     }
 
@@ -83,7 +82,7 @@ public class BookingService {
         if (bookings.isEmpty()) {
             return List.of();
         }
-        ensureAdminOrOrganizerOwner(bookings.getFirst().getTicket().getEvent().getOrganizer().getUser().getEmail());
+        ensureAdminOrOrganizerOwner(bookings.get(0).getTicket().getEvent().getOrganizer().getUser().getEmail());
         return bookings.stream().map(this::convertToDTO).toList();
     }
 
@@ -222,7 +221,7 @@ public class BookingService {
     public BookingStatsDTO getBookingStats(Long eventId) {
         List<Booking> bookings = bookingRepository.findByTicketEventId(eventId);
         if (!bookings.isEmpty()) {
-            ensureAdminOrOrganizerOwner(bookings.getFirst().getTicket().getEvent().getOrganizer().getUser().getEmail());
+            ensureAdminOrOrganizerOwner(bookings.get(0).getTicket().getEvent().getOrganizer().getUser().getEmail());
         }
         Long totalConfirmed = bookingRepository.countConfirmedByEventId(eventId);
         BigDecimal totalRevenue = bookingRepository.getTotalRevenueByEventId(eventId);
