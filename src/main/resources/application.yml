@@ -2,7 +2,7 @@ spring:
   application:
     name: eventbrite
   datasource:
-    url: jdbc:postgresql://localhost:5432/eventbrite_db
+    url: jdbc:postgresql://localhost:5433/eventbrite_db
     username: postgres
     password: postgres
     driver-class-name: org.postgresql.Driver

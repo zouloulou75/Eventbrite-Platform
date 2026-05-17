@@ -31,14 +31,21 @@ public interface EventRepository extends JpaRepository<Event, Long> {
                     WHERE (:keyword IS NULL OR LOWER(e.title) LIKE LOWER(CONCAT('%', :keyword, '%'))
                            OR LOWER(COALESCE(e.description, '')) LIKE LOWER(CONCAT('%', :keyword, '%')))
                       AND (:category IS NULL OR e.category = :category)
-                      AND (:city IS NULL OR e.city = :city)
+                      AND (:city IS NULL OR LOWER(COALESCE(e.city, '')) LIKE LOWER(CONCAT('%', :city, '%')))
                       AND e.startDate >= COALESCE(:startDateFrom, e.startDate)
                       AND e.startDate <= COALESCE(:startDateTo, e.startDate)
                       AND (:status IS NULL OR e.status = :status)
                       AND (:isPublic IS NULL OR e.isPublic = :isPublic)
                       AND e.status <> 'CANCELLED'
-                      AND (:minPrice IS NULL OR EXISTS (SELECT t FROM e.tickets t WHERE t.price >= :minPrice))
-                      AND (:maxPrice IS NULL OR EXISTS (SELECT t FROM e.tickets t WHERE t.price <= :maxPrice))
+                      AND (
+                          (:minPrice IS NULL AND :maxPrice IS NULL)
+                          OR EXISTS (
+                              SELECT t
+                              FROM e.tickets t
+                              WHERE (:minPrice IS NULL OR t.price >= :minPrice)
+                                AND (:maxPrice IS NULL OR t.price <= :maxPrice)
+                          )
+                      )
                     """,
             countQuery = """
                     SELECT COUNT(e)
@@ -46,14 +53,21 @@ public interface EventRepository extends JpaRepository<Event, Long> {
                     WHERE (:keyword IS NULL OR LOWER(e.title) LIKE LOWER(CONCAT('%', :keyword, '%'))
                            OR LOWER(COALESCE(e.description, '')) LIKE LOWER(CONCAT('%', :keyword, '%')))
                       AND (:category IS NULL OR e.category = :category)
-                      AND (:city IS NULL OR e.city = :city)
+                      AND (:city IS NULL OR LOWER(COALESCE(e.city, '')) LIKE LOWER(CONCAT('%', :city, '%')))
                       AND e.startDate >= COALESCE(:startDateFrom, e.startDate)
                       AND e.startDate <= COALESCE(:startDateTo, e.startDate)
                       AND (:status IS NULL OR e.status = :status)
                       AND (:isPublic IS NULL OR e.isPublic = :isPublic)
                       AND e.status <> 'CANCELLED'
-                      AND (:minPrice IS NULL OR EXISTS (SELECT t FROM e.tickets t WHERE t.price >= :minPrice))
-                      AND (:maxPrice IS NULL OR EXISTS (SELECT t FROM e.tickets t WHERE t.price <= :maxPrice))
+                      AND (
+                          (:minPrice IS NULL AND :maxPrice IS NULL)
+                          OR EXISTS (
+                              SELECT t
+                              FROM e.tickets t
+                              WHERE (:minPrice IS NULL OR t.price >= :minPrice)
+                                AND (:maxPrice IS NULL OR t.price <= :maxPrice)
+                          )
+                      )
                     """
     )
     Page<Long> findEventIdsWithFilters(

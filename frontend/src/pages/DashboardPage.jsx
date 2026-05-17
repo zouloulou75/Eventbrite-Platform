@@ -22,6 +22,7 @@ export default function DashboardPage() {
   }, []);
 
   async function loadBookings() {
+    setError("");
     try {
       const response = await api.bookings.my(0, 20, auth);
       setBookings(normalizePage(response));
@@ -31,6 +32,7 @@ export default function DashboardPage() {
   }
 
   async function confirmPayment(id) {
+    setError("");
     try {
       const response = await api.bookings.confirmPayment(id, auth);
       setBookingResult(response.data);
@@ -59,6 +61,7 @@ export default function DashboardPage() {
 
   async function submitReference(event) {
     event.preventDefault();
+    setError("");
     try {
       const response = await api.bookings.byReference(lookup.reference, auth);
       setBookingResult(response.data);
@@ -70,6 +73,7 @@ export default function DashboardPage() {
 
   async function submitQr(event) {
     event.preventDefault();
+    setError("");
     try {
       const response = await api.bookings.verifyQr(lookup.qrCode, auth);
       setBookingResult(response.data);
@@ -81,6 +85,7 @@ export default function DashboardPage() {
 
   async function submitPaymentId(event) {
     event.preventDefault();
+    setError("");
     try {
       const response = await api.payments.byId(lookup.paymentId, auth);
       setPaymentResult(response.data);
@@ -92,6 +97,7 @@ export default function DashboardPage() {
 
   async function submitTransaction(event) {
     event.preventDefault();
+    setError("");
     try {
       const response = await api.payments.byTransaction(lookup.transactionId, auth);
       setPaymentResult(response.data);

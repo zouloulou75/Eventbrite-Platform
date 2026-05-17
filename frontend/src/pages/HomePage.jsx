@@ -54,10 +54,10 @@ export default function HomePage() {
         city: emptyToNull(filters.city),
         startDateFrom: toApiDateTime(filters.startDateFrom),
         startDateTo: toApiDateTime(filters.startDateTo),
-        status: emptyToNull(filters.status),
+        status: "PUBLISHED",
         minPrice: numberOrNull(filters.minPrice),
         maxPrice: numberOrNull(filters.maxPrice),
-        isPublic: booleanOrNull(filters.isPublic),
+        isPublic: filters.isPublic === "" ? true : booleanOrNull(filters.isPublic),
         sortBy: filters.sortBy,
         sortDirection: "ASC"
       })

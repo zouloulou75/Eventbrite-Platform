@@ -10,7 +10,7 @@ export default function AuthPage() {
   const { auth, login } = useAuth();
   const [mode, setMode] = useState("login");
   const [error, setError] = useState("");
-  const [loginForm, setLoginForm] = useState({ email: "admin@eventbrite.com", password: "admin123" });
+  const [loginForm, setLoginForm] = useState({ email: "", password: "" });
   const [registerForm, setRegisterForm] = useState({
     email: "",
     password: "",

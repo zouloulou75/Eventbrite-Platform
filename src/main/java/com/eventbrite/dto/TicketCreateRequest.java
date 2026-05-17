@@ -9,6 +9,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 public record TicketCreateRequest(
+        Long id,
         @NotBlank String name,
         String description,
         @NotNull @DecimalMin("0.0") BigDecimal price,

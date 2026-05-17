@@ -18,8 +18,10 @@ import com.eventbrite.repository.OrganizerRepository;
 import com.eventbrite.repository.TicketRepository;
 import com.eventbrite.repository.UserRepository;
 import java.math.BigDecimal;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -69,6 +71,10 @@ public class EventService {
         Sort.Direction direction = Sort.Direction.fromOptionalString(request.sortDirection()).orElse(Sort.Direction.ASC);
         String sortBy = request.sortBy();
         boolean sortByPrice = "price".equalsIgnoreCase(sortBy);
+        String keyword = normalizeFilterValue(request.keyword());
+        String category = normalizeFilterValue(request.category());
+        String city = normalizeFilterValue(request.city());
+        String status = normalizeFilterValue(request.status());
 
         Pageable pageable;
         if (sortByPrice) {
@@ -78,12 +84,12 @@ public class EventService {
         }
 
         Page<Long> idPage = eventRepository.findEventIdsWithFilters(
-                request.keyword(),
-                request.category(),
-                request.city(),
+                keyword,
+                category,
+                city,
                 request.startDateFrom(),
                 request.startDateTo(),
-                request.status(),
+                status,
                 request.isPublic(),
                 request.minPrice(),
                 request.maxPrice(),
@@ -163,8 +169,7 @@ public class EventService {
         event.setMaxCapacity(request.maxCapacity());
         event.setPublic(request.isPublic() == null || request.isPublic());
 
-        event.getTickets().clear();
-        request.tickets().forEach(ticketRequest -> event.getTickets().add(buildTicket(ticketRequest, event)));
+        syncTickets(event, request.tickets());
 
         return convertToDTO(eventRepository.save(event));
     }
@@ -272,6 +277,62 @@ public class EventService {
                 .isActive(true)
                 .event(event)
                 .build();
+    }
+
+    private void syncTickets(Event event, Set<TicketCreateRequest> requests) {
+        Map<Long, Ticket> existingTicketsById = new HashMap<>();
+        for (Ticket ticket : event.getTickets()) {
+            if (ticket.getId() != null) {
+                existingTicketsById.put(ticket.getId(), ticket);
+            }
+        }
+
+        Set<Long> requestedIds = new HashSet<>();
+        for (TicketCreateRequest request : requests) {
+            if (request.id() != null) {
+                requestedIds.add(request.id());
+            }
+
+            Ticket existingTicket = request.id() == null ? null : existingTicketsById.get(request.id());
+            if (existingTicket != null) {
+                updateTicket(existingTicket, request);
+                continue;
+            }
+
+            event.getTickets().add(buildTicket(request, event));
+        }
+
+        var iterator = event.getTickets().iterator();
+        while (iterator.hasNext()) {
+            Ticket ticket = iterator.next();
+            if (ticket.getId() == null || requestedIds.contains(ticket.getId())) {
+                continue;
+            }
+
+            if (ticket.getBookings() != null && !ticket.getBookings().isEmpty()) {
+                ticket.setActive(false);
+                continue;
+            }
+
+            iterator.remove();
+        }
+    }
+
+    private void updateTicket(Ticket ticket, TicketCreateRequest request) {
+        ticket.setName(request.name());
+        ticket.setDescription(request.description());
+        ticket.setPrice(request.price());
+        ticket.setQuantityTotal(request.quantityTotal());
+        ticket.setSaleStartDate(request.saleStartDate());
+        ticket.setSaleEndDate(request.saleEndDate());
+    }
+
+    private String normalizeFilterValue(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     private User getCurrentUser() {

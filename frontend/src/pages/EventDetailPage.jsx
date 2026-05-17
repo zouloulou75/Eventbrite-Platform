@@ -6,7 +6,8 @@ import TicketSelector from "../components/events/TicketSelector";
 import { api } from "../lib/client";
 import { formatDateTime, formatMoney } from "../lib/format";
 import { useAuth } from "../context/AuthContext";
-import { Calendar, MapPin, Users, Building2, Ticket, CreditCard, ShoppingCart } from "lucide-react";
+import { Calendar, MapPin, Users, Building2, Ticket, ShoppingCart } from "lucide-react";
+import Spinner from "../components/ui/Spinner";
 
 export default function EventDetailPage() {
   const { eventId } = useParams();
@@ -14,11 +15,14 @@ export default function EventDetailPage() {
   const { auth } = useAuth();
   const [event, setEvent] = useState(null);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
   const [booking, setBooking] = useState({ ticketId: "", quantity: 1, paymentMethod: "CREDIT_CARD" });
   const [result, setResult] = useState(null);
 
   useEffect(() => {
     async function load() {
+      setLoading(true);
+      setError("");
       try {
         const response = await api.events.detail(eventId);
         setEvent(response.data);
@@ -27,6 +31,8 @@ export default function EventDetailPage() {
         }
       } catch (loadError) {
         setError(loadError.message);
+      } finally {
+        setLoading(false);
       }
     }
 
@@ -35,8 +41,27 @@ export default function EventDetailPage() {
 
   async function submitBooking(eventSubmit) {
     eventSubmit.preventDefault();
+    setError("");
     if (!auth) {
       navigate("/auth");
+      return;
+    }
+
+    const ticket = (event.tickets || []).find((t) => String(t.id) === String(booking.ticketId));
+    if (!ticket) {
+      setError("Sélectionne un ticket valide.");
+      return;
+    }
+    if (event.status === "CANCELLED") {
+      setError("Cet événement est annulé.");
+      return;
+    }
+    if (new Date(event.startDate) < new Date()) {
+      setError("Cet événement est déjà passé.");
+      return;
+    }
+    if (!ticket.isAvailable || ticket.quantityAvailable < Number(booking.quantity)) {
+      setError("Ce ticket n’est plus disponible en quantité suffisante.");
       return;
     }
 
@@ -57,6 +82,14 @@ export default function EventDetailPage() {
 
   if (error && !event) {
     return <EmptyState title="Impossible de charger l’événement" text={error} />;
+  }
+
+  if (loading) {
+    return (
+      <div className="page-grid" style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "50vh" }}>
+        <Spinner size={40} />
+      </div>
+    );
   }
 
   if (!event) {
@@ -138,9 +171,9 @@ export default function EventDetailPage() {
               </select>
             </div>
           </div>
-          <button className="btn btn-primary icon-btn" type="submit">
+          <button className="btn btn-primary icon-btn" type="submit" disabled={event.status === "CANCELLED" || new Date(event.startDate) < new Date()}>
             <ShoppingCart size={16} />
-            {auth ? "Créer la réservation" : "Se connecter pour réserver"}
+            {event.status === "CANCELLED" ? "Événement annulé" : new Date(event.startDate) < new Date() ? "Événement terminé" : auth ? "Créer la réservation" : "Se connecter pour réserver"}
           </button>
           {error ? <p className="error-text">{error}</p> : null}
         </form>

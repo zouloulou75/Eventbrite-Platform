@@ -9,6 +9,7 @@ import { useAuth } from "../context/AuthContext";
 import { Plus, Pencil, Trash2, Ticket, BarChart3, ScanLine, Users } from "lucide-react";
 
 const emptyTicket = () => ({
+  id: "",
   name: "",
   description: "",
   price: "",
@@ -94,6 +95,7 @@ export default function StudioPage() {
       maxCapacity: Number(eventForm.maxCapacity),
       isPublic: eventForm.isPublic,
       tickets: eventForm.tickets.map((ticket) => ({
+        id: ticket.id || null,
         name: ticket.name,
         description: ticket.description,
         price: Number(ticket.price),
@@ -132,6 +134,7 @@ export default function StudioPage() {
       maxCapacity: String(event.maxCapacity || ""),
       isPublic: !!event.isPublic,
       tickets: (event.tickets || []).map((ticket) => ({
+        id: ticket.id || "",
         name: ticket.name || "",
         description: ticket.description || "",
         price: String(ticket.price || ""),
