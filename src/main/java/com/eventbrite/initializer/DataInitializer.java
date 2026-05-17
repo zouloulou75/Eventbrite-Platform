@@ -51,8 +51,9 @@ public class DataInitializer implements CommandLineRunner {
     public void run(String... args) {
         // 1. Seed roles
         for (RoleName roleName : RoleName.values()) {
-            roleRepository.findByName(roleName)
-                    .orElseGet(() -> roleRepository.save(Role.builder().name(roleName).build()));
+            if (roleRepository.findByName(roleName).isEmpty()) {
+                roleRepository.save(Role.builder().name(roleName).build());
+            }
         }
 
         Role adminRole = roleRepository.findByName(RoleName.ROLE_ADMIN).orElseThrow();
@@ -101,13 +102,22 @@ public class DataInitializer implements CommandLineRunner {
         }
 
         // 3. Organizer
-        Organizer organizer = organizerRepository.save(Organizer.builder()
-                .user(organizerUser)
-                .organizationName("Tunisia Events")
-                .description("Agence événementielle basée à Tunis, spécialisée dans les concerts et conférences tech.")
-                .website("https://tunisia-events.tn")
-                .verified(true)
-                .build());
+        User organizerAccount = organizerUser;
+        Organizer organizer = organizerRepository.findByUserId(organizerAccount.getId()).orElse(null);
+        if (organizer == null) {
+            organizer = organizerRepository.save(Organizer.builder()
+                    .user(organizerAccount)
+                    .organizationName("Tunisia Events")
+                    .description("Agence événementielle basée à Tunis, spécialisée dans les concerts et conférences tech.")
+                    .website("https://tunisia-events.tn")
+                    .verified(true)
+                    .build());
+        }
+
+        if (eventRepository.count() > 0 || ticketRepository.count() > 0 || bookingRepository.count() > 0
+                || paymentRepository.count() > 0) {
+            return;
+        }
 
         // 4. Events with tickets
         LocalDateTime now = LocalDateTime.now();
