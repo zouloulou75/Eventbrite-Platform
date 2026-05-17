@@ -6,6 +6,7 @@ import TicketSelector from "../components/events/TicketSelector";
 import { api } from "../lib/client";
 import { formatDateTime, formatMoney } from "../lib/format";
 import { useAuth } from "../context/AuthContext";
+import { Calendar, MapPin, Users, Building2, Ticket, CreditCard, ShoppingCart } from "lucide-react";
 
 export default function EventDetailPage() {
   const { eventId } = useParams();
@@ -59,7 +60,7 @@ export default function EventDetailPage() {
   }
 
   if (!event) {
-    return <EmptyState title="Chargement" text="Récupération du détail événement..." />;
+    return <EmptyState title="Chargement" text="Récupération du détail événement…" />;
   }
 
   return (
@@ -81,10 +82,26 @@ export default function EventDetailPage() {
           </div>
         </div>
         <div className="event-facts">
-          <article><strong>{formatDateTime(event.startDate)}</strong><span>Début</span></article>
-          <article><strong>{event.city || event.location}</strong><span>Destination</span></article>
-          <article><strong>{event.totalTicketsAvailable || 0}</strong><span>Places restantes</span></article>
-          <article><strong>{event.organizer?.organizationName || "Eventbrite"}</strong><span>Organisateur</span></article>
+          <article>
+            <Calendar size={18} strokeWidth={2.2} style={{ marginBottom: 4, opacity: 0.8 }} />
+            <strong>{formatDateTime(event.startDate)}</strong>
+            <span>Début</span>
+          </article>
+          <article>
+            <MapPin size={18} strokeWidth={2.2} style={{ marginBottom: 4, opacity: 0.8 }} />
+            <strong>{event.city || event.location}</strong>
+            <span>Destination</span>
+          </article>
+          <article>
+            <Users size={18} strokeWidth={2.2} style={{ marginBottom: 4, opacity: 0.8 }} />
+            <strong>{event.totalTicketsAvailable || 0}</strong>
+            <span>Places restantes</span>
+          </article>
+          <article>
+            <Building2 size={18} strokeWidth={2.2} style={{ marginBottom: 4, opacity: 0.8 }} />
+            <strong>{event.organizer?.organizationName || "Eventbrite"}</strong>
+            <span>Organisateur</span>
+          </article>
         </div>
       </section>
 
@@ -99,8 +116,8 @@ export default function EventDetailPage() {
       <Panel title="Réserver" subtitle="La réservation crée aussi un paiement PENDING côté backend.">
         <form className="stack-form" onSubmit={submitBooking}>
           <div className="input-grid">
-            <label>
-              Quantité
+            <div>
+              <label className="field-label">Quantité</label>
               <input
                 max="10"
                 min="1"
@@ -108,9 +125,9 @@ export default function EventDetailPage() {
                 type="number"
                 value={booking.quantity}
               />
-            </label>
-            <label>
-              Paiement
+            </div>
+            <div>
+              <label className="field-label">Paiement</label>
               <select
                 onChange={(eventChange) => setBooking((current) => ({ ...current, paymentMethod: eventChange.target.value }))}
                 value={booking.paymentMethod}
@@ -119,9 +136,10 @@ export default function EventDetailPage() {
                 <option value="BANK_TRANSFER">Virement</option>
                 <option value="CASH">Espèces</option>
               </select>
-            </label>
+            </div>
           </div>
-          <button className="btn btn-primary" type="submit">
+          <button className="btn btn-primary icon-btn" type="submit">
+            <ShoppingCart size={16} />
             {auth ? "Créer la réservation" : "Se connecter pour réserver"}
           </button>
           {error ? <p className="error-text">{error}</p> : null}
@@ -132,7 +150,7 @@ export default function EventDetailPage() {
         <div className="cards-grid compact">
           {(event.tickets || []).map((ticket) => (
             <article className="mini-card" key={ticket.id}>
-              <h4>{ticket.name}</h4>
+              <h4><Ticket size={15} style={{ verticalAlign: "middle", marginRight: 6 }} />{ticket.name}</h4>
               <p>{ticket.description || "Ticket accès général"}</p>
               <div className="meta-grid single">
                 <span>{formatMoney(ticket.price)}</span>
@@ -146,13 +164,10 @@ export default function EventDetailPage() {
 
       {result ? (
         <Panel title="Réservation créée" subtitle="Passe ensuite sur ton dashboard pour confirmer le paiement ou suivre le QR code.">
-          <div className="meta-grid single">
-            <span>Référence</span>
-            <strong>{result.bookingReference}</strong>
-            <span>Montant</span>
-            <strong>{formatMoney(result.totalPrice)}</strong>
-            <span>QR code</span>
-            <strong>{result.qrCode}</strong>
+          <div className="detail-list">
+            <div><span>Référence</span><strong>{result.bookingReference}</strong></div>
+            <div><span>Montant</span><strong>{formatMoney(result.totalPrice)}</strong></div>
+            <div><span>QR code</span><strong>{result.qrCode}</strong></div>
           </div>
         </Panel>
       ) : null}

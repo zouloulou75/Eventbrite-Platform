@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router-dom";
 import AppShell from "./app/AppShell";
 import { AuthProvider, useAuth } from "./context/AuthContext";
+import ToastContainer from "./components/ui/ToastContainer";
 import AuthPage from "./pages/AuthPage";
 import DashboardPage from "./pages/DashboardPage";
 import EventDetailPage from "./pages/EventDetailPage";
@@ -42,6 +43,7 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
+        <ToastContainer />
         <Routes>
           <Route element={<Layout />}>
             <Route path="/" element={<HomePage />} />

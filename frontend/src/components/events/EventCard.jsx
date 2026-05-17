@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { formatDateTime, formatMoney } from "../../lib/format";
+import { MapPin, Calendar, Users, Tag } from "lucide-react";
 
 export default function EventCard({ event }) {
   const cheapest = [...(event.tickets || [])].sort((a, b) => Number(a.price) - Number(b.price))[0];
@@ -21,10 +22,10 @@ export default function EventCard({ event }) {
         <h4>{event.title}</h4>
         <p>{event.description || "Expérience live, billets et accès organisés depuis la plateforme."}</p>
         <div className="meta-grid">
-          <span>{event.city || event.location}</span>
-          <span>{formatDateTime(event.startDate)}</span>
-          <span>{event.totalTicketsAvailable || 0} places</span>
-          <span>{cheapest ? formatMoney(cheapest.price) : "Prix à venir"}</span>
+          <span><MapPin size={13} style={{ verticalAlign: "middle", marginRight: 4, opacity: 0.7 }} />{event.city || event.location}</span>
+          <span><Calendar size={13} style={{ verticalAlign: "middle", marginRight: 4, opacity: 0.7 }} />{formatDateTime(event.startDate)}</span>
+          <span><Users size={13} style={{ verticalAlign: "middle", marginRight: 4, opacity: 0.7 }} />{event.totalTicketsAvailable || 0} places</span>
+          <span><Tag size={13} style={{ verticalAlign: "middle", marginRight: 4, opacity: 0.7 }} />{cheapest ? formatMoney(cheapest.price) : "Prix à venir"}</span>
         </div>
         <Link className="btn btn-primary inline" to={`/events/${event.id}`}>
           Voir l’événement
@@ -35,12 +36,8 @@ export default function EventCard({ event }) {
 }
 
 function toneClass(status) {
-  if (status === "PUBLISHED") {
-    return "chip-success";
-  }
-  if (status === "CANCELLED") {
-    return "chip-danger";
-  }
+  if (status === "PUBLISHED") return "chip-success";
+  if (status === "CANCELLED") return "chip-danger";
   return "chip-warm";
 }
 

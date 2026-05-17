@@ -7,6 +7,7 @@ export const api = {
   },
   events: {
     list: (page = 0, size = 24) => apiRequest(`/api/events?page=${page}&size=${size}`),
+    my: (auth) => apiRequest("/api/events/my", {}, auth),
     upcoming: (page = 0, size = 24) => apiRequest(`/api/events/upcoming?page=${page}&size=${size}`),
     detail: (id) => apiRequest(`/api/events/${id}`),
     filter: (body, page = 0, size = 24) =>

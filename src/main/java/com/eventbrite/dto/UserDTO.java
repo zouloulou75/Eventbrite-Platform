@@ -11,6 +11,7 @@ public record UserDTO(
         String phone,
         boolean enabled,
         LocalDateTime createdAt,
+        LocalDateTime updatedAt,
         Set<String> roles,
         OrganizerDTO organizer
 ) {

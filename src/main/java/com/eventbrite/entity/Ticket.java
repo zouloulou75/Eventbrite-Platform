@@ -54,8 +54,9 @@ public class Ticket {
     @Column(nullable = false)
     private Integer quantitySold = 0;
 
+    @Builder.Default
     @Column(nullable = false)
-    private Integer quantityAvailable;
+    private Integer quantityAvailable = 0;
 
     @Column(nullable = false)
     private LocalDateTime saleStartDate;
@@ -82,9 +83,6 @@ public class Ticket {
     public void onCreate() {
         createdAt = LocalDateTime.now();
         quantityAvailable = quantityTotal;
-        if (quantitySold == null) {
-            quantitySold = 0;
-        }
     }
 
     @PreUpdate

@@ -30,6 +30,10 @@ public class TicketService {
     public TicketDTO deactivateTicket(Long id) {
         Ticket ticket = ticketRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Ticket not found with id: " + id));
+        if (ticket.getEvent() == null || ticket.getEvent().getOrganizer() == null
+                || ticket.getEvent().getOrganizer().getUser() == null) {
+            throw new ResourceNotFoundException("Ticket organizer information not found");
+        }
         ensureAdminOrOrganizerOwner(ticket.getEvent().getOrganizer().getUser().getEmail());
         ticket.setActive(false);
         return convertToDTO(ticketRepository.save(ticket));

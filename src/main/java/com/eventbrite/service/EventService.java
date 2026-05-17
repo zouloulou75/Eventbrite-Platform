@@ -10,14 +10,16 @@ import com.eventbrite.entity.Event;
 import com.eventbrite.entity.Organizer;
 import com.eventbrite.entity.Ticket;
 import com.eventbrite.entity.User;
+import com.eventbrite.exception.BadRequestException;
 import com.eventbrite.exception.ResourceNotFoundException;
 import com.eventbrite.exception.UnauthorizedException;
 import com.eventbrite.repository.EventRepository;
 import com.eventbrite.repository.OrganizerRepository;
 import com.eventbrite.repository.TicketRepository;
 import com.eventbrite.repository.UserRepository;
-import java.util.Comparator;
+import java.math.BigDecimal;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -65,41 +67,51 @@ public class EventService {
     @Transactional(readOnly = true)
     public Page<EventDTO> filterEvents(EventFilterRequest request, int page, int size) {
         Sort.Direction direction = Sort.Direction.fromOptionalString(request.sortDirection()).orElse(Sort.Direction.ASC);
-        Pageable pageable = PageRequest.of(page, size, Sort.by(direction, request.sortBy()));
-        Page<Event> events;
-        boolean onlyPriceFilter = request.minPrice() != null || request.maxPrice() != null;
-        boolean noOtherFilters = request.keyword() == null
-                && request.category() == null
-                && request.city() == null
-                && request.startDateFrom() == null
-                && request.startDateTo() == null
-                && request.status() == null
-                && request.isPublic() == null;
+        String sortBy = request.sortBy();
+        boolean sortByPrice = "price".equalsIgnoreCase(sortBy);
 
-        if (onlyPriceFilter && noOtherFilters) {
-            events = eventRepository.findByTicketPriceRange(request.minPrice(), request.maxPrice(), pageable);
+        Pageable pageable;
+        if (sortByPrice) {
+            pageable = PageRequest.of(page, size, Sort.by(direction, "id"));
         } else {
-            events = eventRepository.findWithFilters(
-                    request.keyword(),
-                    request.category(),
-                    request.city(),
-                    request.startDateFrom(),
-                    request.startDateTo(),
-                    request.status(),
-                    request.isPublic(),
-                    pageable
-            );
-            if (onlyPriceFilter) {
-                var filtered = events.getContent().stream()
-                        .filter(event -> event.getTickets().stream().anyMatch(ticket ->
-                                (request.minPrice() == null || ticket.getPrice().compareTo(request.minPrice()) >= 0)
-                                        && (request.maxPrice() == null || ticket.getPrice().compareTo(request.maxPrice()) <= 0)))
-                        .sorted(resolveComparator(request.sortBy(), direction))
-                        .toList();
-                return new PageImpl<>(filtered.stream().map(this::convertToDTO).toList(), pageable, filtered.size());
-            }
+            pageable = PageRequest.of(page, size, Sort.by(direction, sortBy));
         }
-        return events.map(this::convertToDTO);
+
+        Page<Long> idPage = eventRepository.findEventIdsWithFilters(
+                request.keyword(),
+                request.category(),
+                request.city(),
+                request.startDateFrom(),
+                request.startDateTo(),
+                request.status(),
+                request.isPublic(),
+                request.minPrice(),
+                request.maxPrice(),
+                pageable
+        );
+
+        if (idPage.isEmpty()) {
+            return Page.empty(pageable);
+        }
+
+        List<Event> events = eventRepository.findWithDetailsByIds(idPage.getContent());
+
+        if (sortByPrice) {
+            events.sort((e1, e2) -> {
+                BigDecimal p1 = e1.getTickets().stream()
+                        .map(Ticket::getPrice)
+                        .min(BigDecimal::compareTo)
+                        .orElse(BigDecimal.ZERO);
+                BigDecimal p2 = e2.getTickets().stream()
+                        .map(Ticket::getPrice)
+                        .min(BigDecimal::compareTo)
+                        .orElse(BigDecimal.ZERO);
+                return direction.isAscending() ? p1.compareTo(p2) : p2.compareTo(p1);
+            });
+        }
+
+        List<EventDTO> dtos = events.stream().map(this::convertToDTO).toList();
+        return new PageImpl<>(dtos, pageable, idPage.getTotalElements());
     }
 
     @Transactional
@@ -134,6 +146,9 @@ public class EventService {
     public EventDTO updateEvent(Long id, EventCreateRequest request) {
         Event event = eventRepository.findWithDetailsById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Event not found with id: " + id));
+        if ("CANCELLED".equals(event.getStatus())) {
+            throw new BadRequestException("Cannot update a cancelled event");
+        }
         ensureAdminOrOrganizerOwner(event.getOrganizer().getUser().getEmail());
 
         event.setTitle(request.title());
@@ -156,16 +171,38 @@ public class EventService {
 
     @Transactional
     public void deleteEvent(Long id) {
-        Event event = eventRepository.findById(id)
+        Event event = eventRepository.findWithDetailsById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Event not found with id: " + id));
+        ensureAdminOrOrganizerOwner(event.getOrganizer().getUser().getEmail());
+        if ("CANCELLED".equals(event.getStatus())) {
+            throw new BadRequestException("Event is already cancelled");
+        }
         event.setStatus("CANCELLED");
         eventRepository.save(event);
     }
 
     @Transactional(readOnly = true)
+    public List<EventDTO> getMyEvents() {
+        User currentUser = getCurrentUser();
+        Organizer organizer = organizerRepository.findByUserId(currentUser.getId())
+                .orElseThrow(() -> new UnauthorizedException("Only organizers can view their events"));
+        return eventRepository.findByOrganizerId(organizer.getId())
+                .stream()
+                .sorted((e1, e2) -> e2.getStartDate().compareTo(e1.getStartDate()))
+                .map(this::convertToDTO)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
     public Page<EventDTO> getUpcomingEvents(int page, int size) {
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "startDate"));
-        return eventRepository.findUpcomingEvents(java.time.LocalDateTime.now(), pageable).map(this::convertToDTO);
+        Page<Long> idPage = eventRepository.findUpcomingEventIds(java.time.LocalDateTime.now(), pageable);
+        if (idPage.isEmpty()) {
+            return Page.empty(pageable);
+        }
+        List<Event> events = eventRepository.findWithDetailsByIds(idPage.getContent());
+        List<EventDTO> dtos = events.stream().map(this::convertToDTO).toList();
+        return new PageImpl<>(dtos, pageable, idPage.getTotalElements());
     }
 
     private EventDTO convertToDTO(Event event) {
@@ -199,6 +236,7 @@ public class EventService {
                 event.getMaxCapacity(),
                 event.isPublic(),
                 event.getCreatedAt(),
+                event.getUpdatedAt(),
                 organizerDTO,
                 ticketDTOs,
                 totalSold,
@@ -251,13 +289,5 @@ public class EventService {
         }
     }
 
-    private Comparator<Event> resolveComparator(String sortBy, Sort.Direction direction) {
-        Comparator<Event> comparator = switch (sortBy) {
-            case "title" -> Comparator.comparing(Event::getTitle, Comparator.nullsLast(String::compareToIgnoreCase));
-            case "city" -> Comparator.comparing(Event::getCity, Comparator.nullsLast(String::compareToIgnoreCase));
-            case "createdAt" -> Comparator.comparing(Event::getCreatedAt, Comparator.nullsLast(java.time.LocalDateTime::compareTo));
-            default -> Comparator.comparing(Event::getStartDate, Comparator.nullsLast(java.time.LocalDateTime::compareTo));
-        };
-        return direction.isDescending() ? comparator.reversed() : comparator;
-    }
+
 }

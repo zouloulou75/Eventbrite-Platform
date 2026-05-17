@@ -49,6 +49,12 @@ public class PaymentService {
     }
 
     private void ensureAdminOrOwnerOrOrganizer(Payment payment) {
+        if (payment == null || payment.getBooking() == null || payment.getBooking().getUser() == null
+                || payment.getBooking().getTicket() == null || payment.getBooking().getTicket().getEvent() == null
+                || payment.getBooking().getTicket().getEvent().getOrganizer() == null
+                || payment.getBooking().getTicket().getEvent().getOrganizer().getUser() == null) {
+            throw new ResourceNotFoundException("Payment details incomplete");
+        }
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         boolean isAdmin = authentication.getAuthorities().stream()
                 .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));

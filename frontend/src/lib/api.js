@@ -1,3 +1,5 @@
+import { toast, toastSuccess } from "./toast";
+
 const AUTH_KEY = "eventbrite.auth";
 
 export function loadStoredAuth() {
@@ -41,7 +43,18 @@ export async function apiRequest(path, options = {}, auth = null) {
     const error = new Error(message);
     error.status = response.status;
     error.payload = payload;
+
+    if (Array.isArray(payload?.data)) {
+      payload.data.forEach((msg) => toast(msg, "error"));
+    } else {
+      toast(message || "Une erreur s'est produite", "error");
+    }
+
     throw error;
+  }
+
+  if (payload?.message && payload?.success === true) {
+    toastSuccess(payload.message);
   }
 
   return payload;

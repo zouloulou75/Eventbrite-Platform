@@ -14,13 +14,13 @@ import org.springframework.data.repository.query.Param;
 
 public interface BookingRepository extends JpaRepository<Booking, Long> {
 
-    @EntityGraph(attributePaths = {"user", "ticket", "ticket.event", "ticket.event.organizer", "payment"})
+    @EntityGraph(attributePaths = {"user", "ticket", "ticket.event", "ticket.event.organizer", "ticket.event.organizer.user", "payment"})
     Optional<Booking> findWithDetailsById(Long id);
 
-    @EntityGraph(attributePaths = {"user", "ticket", "ticket.event", "payment"})
+    @EntityGraph(attributePaths = {"user", "ticket", "ticket.event", "ticket.event.organizer", "ticket.event.organizer.user", "payment"})
     Page<Booking> findByUserId(Long userId, Pageable pageable);
 
-    @EntityGraph(attributePaths = {"user", "ticket", "payment"})
+    @EntityGraph(attributePaths = {"user", "ticket", "ticket.event", "ticket.event.organizer", "ticket.event.organizer.user", "payment"})
     List<Booking> findByTicketEventId(Long eventId);
 
     @Query("""
@@ -29,6 +29,8 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
             JOIN FETCH b.user
             JOIN FETCH b.ticket t
             JOIN FETCH t.event e
+            JOIN FETCH e.organizer o
+            JOIN FETCH o.user
             LEFT JOIN FETCH b.payment
             WHERE b.bookingReference = :reference
             """)
@@ -70,5 +72,6 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     @Query("SELECT COALESCE(SUM(b.totalPrice), 0) FROM Booking b WHERE b.ticket.event.id = :eventId AND b.status = 'CONFIRMED'")
     BigDecimal getTotalRevenueByEventId(@Param("eventId") Long eventId);
 
+    @EntityGraph(attributePaths = {"user", "ticket", "ticket.event", "ticket.event.organizer", "ticket.event.organizer.user", "payment"})
     Optional<Booking> findByQrCode(String qrCode);
 }

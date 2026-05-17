@@ -20,10 +20,13 @@ export function AuthProvider({ children }) {
       try {
         const response = await api.users.getById(auth.userId, auth);
         setProfile(response.data);
-      } catch {
-        clearStoredAuth();
-        setAuthState(null);
-        setProfile(null);
+      } catch (err) {
+        console.error("Bootstrap profile failed:", err);
+        if (err.status === 401 || err.status === 403) {
+          clearStoredAuth();
+          setAuthState(null);
+          setProfile(null);
+        }
       } finally {
         setBooting(false);
       }

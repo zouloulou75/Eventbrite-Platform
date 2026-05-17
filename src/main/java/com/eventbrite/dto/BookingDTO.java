@@ -15,6 +15,10 @@ public record BookingDTO(
         LocalDateTime bookingDate,
         String qrCode,
         boolean isCheckedIn,
+        LocalDateTime confirmationDate,
+        LocalDateTime cancellationDate,
+        String cancellationReason,
+        LocalDateTime checkInDate,
         PaymentDTO payment
 ) {
 }

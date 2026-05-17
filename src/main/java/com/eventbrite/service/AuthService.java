@@ -12,10 +12,13 @@ import com.eventbrite.repository.OrganizerRepository;
 import com.eventbrite.repository.RoleRepository;
 import com.eventbrite.repository.UserRepository;
 import com.eventbrite.security.JwtTokenProvider;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,6 +51,9 @@ public class AuthService {
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Request cannot be null");
+        }
         if (userRepository.existsByEmail(request.email())) {
             throw new BadRequestException("Email already exists");
         }
@@ -55,13 +61,15 @@ public class AuthService {
         Role role = roleRepository.findByName(request.organizer() ? RoleName.ROLE_ORGANIZER : RoleName.ROLE_PARTICIPANT)
                 .orElseThrow(() -> new BadRequestException("Required role not found"));
 
+        Set<Role> roles = new HashSet<>();
+        roles.add(role);
         User user = User.builder()
                 .email(request.email())
                 .password(passwordEncoder.encode(request.password()))
                 .firstName(request.firstName())
                 .lastName(request.lastName())
                 .phone(request.phone())
-                .roles(Set.of(role))
+                .roles(roles)
                 .enabled(true)
                 .build();
         User savedUser = userRepository.save(user);
@@ -77,26 +85,30 @@ public class AuthService {
                     .build();
             organizerRepository.save(organizer);
             savedUser.setOrganizer(organizer);
+            userRepository.save(savedUser);
         }
 
-        Authentication authentication = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(request.email(), request.password())
-        );
-
-        return generateAuthResponse(authentication);
+        return buildAuthResponse(savedUser);
     }
 
     @Transactional(readOnly = true)
     public AuthResponse login(LoginRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Request cannot be null");
+        }
         Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(request.email(), request.password())
         );
         return generateAuthResponse(authentication);
     }
 
-    private AuthResponse generateAuthResponse(Authentication authentication) {
-        User user = userRepository.findByEmail(authentication.getName())
-                .orElseThrow(() -> new BadRequestException("Authenticated user not found"));
+    private AuthResponse buildAuthResponse(User user) {
+        List<SimpleGrantedAuthority> authorities = user.getRoles().stream()
+                .map(role -> new SimpleGrantedAuthority(role.getName().name()))
+                .toList();
+        Authentication authentication = new UsernamePasswordAuthenticationToken(
+                user.getEmail(), null, authorities
+        );
 
         return new AuthResponse(
                 jwtTokenProvider.generateAccessToken(authentication),
@@ -107,5 +119,11 @@ public class AuthService {
                 user.getLastName(),
                 user.getRoles().stream().map(role -> role.getName().name()).collect(java.util.stream.Collectors.toSet())
         );
+    }
+
+    private AuthResponse generateAuthResponse(Authentication authentication) {
+        User user = userRepository.findByEmail(authentication.getName())
+                .orElseThrow(() -> new BadRequestException("Authenticated user not found"));
+        return buildAuthResponse(user);
     }
 }

@@ -4,6 +4,7 @@ import EmptyState from "../components/ui/EmptyState";
 import EventCard from "../components/events/EventCard";
 import { api } from "../lib/client";
 import { booleanOrNull, emptyToNull, normalizePage, numberOrNull, toApiDateTime } from "../lib/format";
+import { Search, Filter, CalendarDays, RotateCcw } from "lucide-react";
 
 export default function HomePage() {
   const [events, setEvents] = useState([]);
@@ -46,7 +47,6 @@ export default function HomePage() {
 
   async function submitFilters(event) {
     event.preventDefault();
-
     await loadEvents(() =>
       api.events.filter({
         keyword: emptyToNull(filters.keyword),
@@ -68,29 +68,29 @@ export default function HomePage() {
     <div className="page-grid">
       <section className="hero-panel">
         <div>
-          <span className="eyebrow">Public experience</span>
-          <h3>Découverte, comparaison et réservation d’événements depuis une seule interface.</h3>
+          <span className="eyebrow">Découverte</span>
+          <h3>Trouve et réserve les meilleurs événements près de chez toi.</h3>
           <p>
-            Parcours public complet avec recherche, prochaines dates, visibilité des tickets et passage direct vers l’achat.
+            Concerts, conférences, ateliers et expériences uniques. Recherche par ville, catégorie ou date.
           </p>
         </div>
         <div className="hero-stats">
           <article><strong>{stats.published}</strong><span>événements publiés</span></article>
           <article><strong>{stats.upcoming}</strong><span>dates à venir</span></article>
-          <article><strong>{stats.places}</strong><span>places visibles</span></article>
+          <article><strong>{stats.places}</strong><span>places disponibles</span></article>
         </div>
       </section>
 
       <Panel
         title="Catalogue"
-        subtitle="Filtres métier connectés aux endpoints publics et aux pages d’événements."
+        subtitle="Filtres et recherche en temps réel."
         actions={(
           <>
-            <button className="btn btn-secondary inline" type="button" onClick={() => void loadEvents()}>
-              Tout afficher
+            <button className="btn btn-secondary inline icon-btn" type="button" onClick={() => void loadEvents()}>
+              <RotateCcw size={14} /> Tout
             </button>
-            <button className="btn btn-secondary inline" type="button" onClick={() => void loadEvents(api.events.upcoming)}>
-              À venir
+            <button className="btn btn-secondary inline icon-btn" type="button" onClick={() => void loadEvents(api.events.upcoming)}>
+              <CalendarDays size={14} /> À venir
             </button>
           </>
         )}
@@ -112,11 +112,13 @@ export default function HomePage() {
             value={filters.city}
           />
           <select value={filters.isPublic} onChange={(event) => setFilters((current) => ({ ...current, isPublic: event.target.value }))}>
-            <option value="">Public / privé</option>
+            <option value="">Visibilité</option>
             <option value="true">Public</option>
             <option value="false">Privé</option>
           </select>
-          <button className="btn btn-primary" type="submit">Appliquer</button>
+          <button className="btn btn-primary icon-btn" type="submit">
+            <Search size={16} /> Appliquer
+          </button>
         </form>
         {notice ? <p className="error-text">{notice}</p> : null}
         <div className="cards-grid">

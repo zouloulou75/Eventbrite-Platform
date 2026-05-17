@@ -7,7 +7,7 @@ import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 
 @SpringBootApplication
 @ConfigurationPropertiesScan(basePackageClasses = JwtConfig.class)
-public class EventbriteApplication {
+public class    EventbriteApplication {
 
     public static void main(String[] args) {
         SpringApplication.run(EventbriteApplication.class, args);

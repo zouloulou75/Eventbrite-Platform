@@ -7,6 +7,7 @@ import com.eventbrite.dto.EventFilterRequest;
 import com.eventbrite.service.EventService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -50,6 +51,11 @@ public class EventController {
             @RequestParam(defaultValue = "10") int size
     ) {
         return ResponseEntity.ok(new ApiResponse<>(true, "Events filtered successfully", eventService.filterEvents(request, page, size)));
+    }
+
+    @GetMapping("/my")
+    public ResponseEntity<ApiResponse<List<EventDTO>>> getMyEvents() {
+        return ResponseEntity.ok(new ApiResponse<>(true, "My events fetched successfully", eventService.getMyEvents()));
     }
 
     @GetMapping("/upcoming")

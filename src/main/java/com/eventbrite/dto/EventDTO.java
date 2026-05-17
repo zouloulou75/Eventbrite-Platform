@@ -18,6 +18,7 @@ public record EventDTO(
         Integer maxCapacity,
         boolean isPublic,
         LocalDateTime createdAt,
+        LocalDateTime updatedAt,
         OrganizerDTO organizer,
         Set<TicketDTO> tickets,
         Integer totalTicketsSold,

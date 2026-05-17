@@ -1,25 +1,28 @@
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { Compass, LayoutDashboard, Paintbrush, User, LogOut, Menu, X } from "lucide-react";
 
 export default function AppShell({ children }) {
   const { auth, profile, logout, hasRole, booting } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const links = useMemo(() => {
     const base = [
-      { to: "/", label: "Explorer" },
-      { to: "/dashboard", label: "Dashboard", auth: true }
+      { to: "/", label: "Explorer", icon: Compass },
+      { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, auth: true }
     ];
 
     if (hasRole("ROLE_ORGANIZER") || hasRole("ROLE_ADMIN")) {
-      base.push({ to: "/studio", label: "Studio", auth: true });
+      base.push({ to: "/studio", label: "Studio", icon: Paintbrush, auth: true });
     }
 
-    base.push({ to: "/auth", label: auth ? "Compte" : "Connexion" });
     return base;
-  }, [auth, hasRole]);
+  }, [hasRole]);
+
+  const isAuthPage = location.pathname === "/auth";
 
   return (
     <div className="platform-shell">
@@ -31,17 +34,19 @@ export default function AppShell({ children }) {
           <span className="brand-mark">E</span>
           <div>
             <span className="eyebrow">Eventbrite Platform</span>
-            <strong>Live experiences, minus the friction.</strong>
+            <strong>Live experiences</strong>
           </div>
         </div>
 
-        <nav className="site-nav">
+        <nav className={`site-nav ${menuOpen ? "open" : ""}`}>
           {links.map((link) => (
             <NavLink
               key={link.to}
               className={({ isActive }) => `site-link ${isActive ? "active" : ""}`}
               to={link.to}
+              onClick={() => setMenuOpen(false)}
             >
+              <link.icon size={16} strokeWidth={2.2} />
               {link.label}
             </NavLink>
           ))}
@@ -49,61 +54,55 @@ export default function AppShell({ children }) {
 
         <div className="site-account">
           {booting ? (
-            <div className="account-pill muted-pill">Chargement...</div>
+            <div className="account-pill muted-pill">Chargement…</div>
           ) : auth ? (
             <>
               <div className="account-pill">
-                <span className="identity-avatar small">{profile?.firstName?.[0] || auth.firstName?.[0] || "E"}</span>
+                <span className="identity-avatar small">
+                  {profile?.firstName?.[0] || auth.firstName?.[0] || "E"}
+                </span>
                 <div>
                   <strong>{profile ? `${profile.firstName} ${profile.lastName}` : `${auth.firstName} ${auth.lastName}`}</strong>
                   <span>{auth.email}</span>
                 </div>
               </div>
               <button
-                className="btn btn-secondary inline"
+                className="btn btn-secondary inline icon-btn"
                 type="button"
                 onClick={() => {
                   logout();
                   navigate("/");
                 }}
+                title="Déconnexion"
               >
-                Déconnexion
+                <LogOut size={16} />
               </button>
             </>
-          ) : (
-            <button className="btn btn-primary inline" type="button" onClick={() => navigate("/auth")}>
+          ) : !isAuthPage ? (
+            <button className="btn btn-primary inline icon-btn" type="button" onClick={() => navigate("/auth")}>
+              <User size={16} />
               Connexion
             </button>
-          )}
+          ) : null}
+
+          <button
+            type="button"
+            className="mobile-menu-btn"
+            onClick={() => setMenuOpen((v) => !v)}
+            aria-label="Menu"
+          >
+            {menuOpen ? <X size={20} /> : <Menu size={20} />}
+          </button>
         </div>
       </header>
 
       <main className="platform-main">
         <section className="page-intro">
           <div>
-            <span className="eyebrow">Application</span>
+            <span className="eyebrow">{pageEyebrow(location.pathname)}</span>
             <h2>{pageTitle(location.pathname)}</h2>
           </div>
-          <div className="intro-meta">
-            <span className="badge-pill">Spring Boot API</span>
-            <span className="badge-pill">JWT Secure</span>
-            <span className="badge-pill">React SPA</span>
-          </div>
         </section>
-
-        {auth ? (
-          <section className="live-strip">
-            <div className="live-strip-copy">
-              <strong>{profile?.organizer?.organizationName || "Compte connecté"}</strong>
-              <span>{(auth.roles || []).map((role) => role.replace("ROLE_", "")).join(" · ")}</span>
-            </div>
-            <div className="chip-row">
-              {(auth.roles || []).map((role) => (
-                <span key={role} className="chip">{role.replace("ROLE_", "")}</span>
-              ))}
-            </div>
-          </section>
-        ) : null}
 
         <div className="page-stage">{children}</div>
       </main>
@@ -111,18 +110,18 @@ export default function AppShell({ children }) {
   );
 }
 
+function pageEyebrow(pathname) {
+  if (pathname.startsWith("/events/")) return "Événement";
+  if (pathname === "/dashboard") return "Participant";
+  if (pathname === "/studio") return "Organisateur";
+  if (pathname === "/auth") return "Accès";
+  return "Découverte";
+}
+
 function pageTitle(pathname) {
-  if (pathname.startsWith("/events/")) {
-    return "Détail événement";
-  }
-  if (pathname === "/dashboard") {
-    return "Espace utilisateur";
-  }
-  if (pathname === "/studio") {
-    return "Studio organisateur";
-  }
-  if (pathname === "/auth") {
-    return "Compte et accès";
-  }
+  if (pathname.startsWith("/events/")) return "Détail événement";
+  if (pathname === "/dashboard") return "Espace utilisateur";
+  if (pathname === "/studio") return "Studio organisateur";
+  if (pathname === "/auth") return "Compte et accès";
   return "Plateforme événementielle";
 }

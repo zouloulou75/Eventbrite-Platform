@@ -4,6 +4,7 @@ import com.eventbrite.dto.OrganizerDTO;
 import com.eventbrite.dto.UserDTO;
 import com.eventbrite.entity.Organizer;
 import com.eventbrite.entity.User;
+import com.eventbrite.exception.BadRequestException;
 import com.eventbrite.exception.ResourceNotFoundException;
 import com.eventbrite.exception.UnauthorizedException;
 import com.eventbrite.repository.UserRepository;
@@ -26,6 +27,7 @@ public class UserService {
 
     @Transactional(readOnly = true)
     public List<UserDTO> getAllUsers() {
+        ensureAdmin();
         return userRepository.findAll().stream().map(this::convertToDTO).toList();
     }
 
@@ -39,8 +41,12 @@ public class UserService {
 
     @Transactional
     public void deleteUser(Long id) {
+        ensureAdmin();
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
+        if (!user.getBookings().isEmpty()) {
+            throw new BadRequestException("Cannot delete user with existing bookings");
+        }
         userRepository.delete(user);
     }
 
@@ -67,9 +73,19 @@ public class UserService {
                 user.getPhone(),
                 user.isEnabled(),
                 user.getCreatedAt(),
+                user.getUpdatedAt(),
                 roles,
                 organizerDTO
         );
+    }
+
+    private void ensureAdmin() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        boolean isAdmin = authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
+        if (!isAdmin) {
+            throw new UnauthorizedException("You are not allowed to perform this action");
+        }
     }
 
     private void ensureAdminOrSelf(String email) {

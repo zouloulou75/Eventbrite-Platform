@@ -17,6 +17,7 @@ import com.eventbrite.exception.InsufficientTicketsException;
 import com.eventbrite.exception.ResourceNotFoundException;
 import com.eventbrite.exception.UnauthorizedException;
 import com.eventbrite.repository.BookingRepository;
+import com.eventbrite.repository.EventRepository;
 import com.eventbrite.repository.PaymentRepository;
 import com.eventbrite.repository.TicketRepository;
 import com.eventbrite.repository.UserRepository;
@@ -40,17 +41,20 @@ public class BookingService {
     private final TicketRepository ticketRepository;
     private final PaymentRepository paymentRepository;
     private final UserRepository userRepository;
+    private final EventRepository eventRepository;
 
     public BookingService(
             BookingRepository bookingRepository,
             TicketRepository ticketRepository,
             PaymentRepository paymentRepository,
-            UserRepository userRepository
+            UserRepository userRepository,
+            EventRepository eventRepository
     ) {
         this.bookingRepository = bookingRepository;
         this.ticketRepository = ticketRepository;
         this.paymentRepository = paymentRepository;
         this.userRepository = userRepository;
+        this.eventRepository = eventRepository;
     }
 
     @Transactional(readOnly = true)
@@ -65,7 +69,6 @@ public class BookingService {
         Booking booking = bookingRepository.findWithDetailsById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found with id: " + id));
         ensureAdminOrOwnerOrOrganizer(booking);
-        String previousStatus = booking.getStatus();
         return convertToDTO(booking);
     }
 
@@ -112,6 +115,9 @@ public class BookingService {
                 .status("PENDING")
                 .isCheckedIn(false)
                 .build();
+        ticket.incrementSold(request.quantity());
+        ticketRepository.save(ticket);
+
         Booking savedBooking = bookingRepository.save(booking);
 
         Payment payment = Payment.builder()
@@ -136,14 +142,19 @@ public class BookingService {
         }
 
         Payment payment = booking.getPayment();
-        boolean success = Math.random() > 0.05;
+        if (payment == null) {
+            throw new BadRequestException("Payment not found for this booking");
+        }
+
+        boolean success = true;
         if (success) {
             payment.setStatus("COMPLETED");
             payment.setTransactionId("TXN-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase());
             payment.setCompletedAt(LocalDateTime.now());
             booking.setStatus("CONFIRMED");
             booking.setConfirmationDate(LocalDateTime.now());
-            Ticket ticket = booking.getTicket();
+            Ticket ticket = ticketRepository.findByIdForUpdate(booking.getTicket().getId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Ticket not found"));
             ticket.incrementSold(booking.getQuantity());
             ticketRepository.save(ticket);
         } else {
@@ -185,7 +196,8 @@ public class BookingService {
         }
 
         if ("CONFIRMED".equals(previousStatus)) {
-            Ticket ticket = booking.getTicket();
+            Ticket ticket = ticketRepository.findByIdForUpdate(booking.getTicket().getId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Ticket not found"));
             ticket.setQuantitySold(Math.max(0, ticket.getQuantitySold() - booking.getQuantity()));
             ticket.setQuantityAvailable(ticket.getQuantityTotal() - ticket.getQuantitySold());
             ticketRepository.save(ticket);
@@ -198,7 +210,7 @@ public class BookingService {
     public BookingDTO checkInByQRCode(String qrCode) {
         Booking booking = bookingRepository.findByQrCode(qrCode)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found for QR code"));
-        ensureAdminOrOrganizerOwner(booking.getTicket().getEvent().getOrganizer().getUser().getEmail());
+        ensureAdminOrOrganizerOwner(getOrganizerEmail(booking));
         if (!"CONFIRMED".equals(booking.getStatus())) {
             throw new BadRequestException("Only confirmed bookings can be checked in");
         }
@@ -218,12 +230,20 @@ public class BookingService {
         return convertToDTO(booking);
     }
 
+    private String getOrganizerEmail(Booking booking) {
+        if (booking == null || booking.getTicket() == null || booking.getTicket().getEvent() == null
+                || booking.getTicket().getEvent().getOrganizer() == null
+                || booking.getTicket().getEvent().getOrganizer().getUser() == null) {
+            throw new ResourceNotFoundException("Organizer information not found");
+        }
+        return booking.getTicket().getEvent().getOrganizer().getUser().getEmail();
+    }
+
     @Transactional(readOnly = true)
     public BookingStatsDTO getBookingStats(Long eventId) {
-        List<Booking> bookings = bookingRepository.findByTicketEventId(eventId);
-        if (!bookings.isEmpty()) {
-            ensureAdminOrOrganizerOwner(bookings.getFirst().getTicket().getEvent().getOrganizer().getUser().getEmail());
-        }
+        Event event = eventRepository.findById(eventId)
+                .orElseThrow(() -> new ResourceNotFoundException("Event not found with id: " + eventId));
+        ensureAdminOrOrganizerOwner(event.getOrganizer().getUser().getEmail());
         Long totalConfirmed = bookingRepository.countConfirmedByEventId(eventId);
         BigDecimal totalRevenue = bookingRepository.getTotalRevenueByEventId(eventId);
         return new BookingStatsDTO(totalConfirmed, totalRevenue);
@@ -241,6 +261,7 @@ public class BookingService {
                 user.getPhone(),
                 user.isEnabled(),
                 user.getCreatedAt(),
+                user.getUpdatedAt(),
                 user.getRoles().stream().map(role -> role.getName().name()).collect(java.util.stream.Collectors.toSet()),
                 null
         );
@@ -272,6 +293,7 @@ public class BookingService {
                 event.getMaxCapacity(),
                 event.isPublic(),
                 event.getCreatedAt(),
+                event.getUpdatedAt(),
                 null,
                 java.util.Set.of(),
                 null,
@@ -303,6 +325,10 @@ public class BookingService {
                 booking.getBookingDate(),
                 booking.getQrCode(),
                 booking.isCheckedIn(),
+                booking.getConfirmationDate(),
+                booking.getCancellationDate(),
+                booking.getCancellationReason(),
+                booking.getCheckInDate(),
                 paymentDTO
         );
     }
